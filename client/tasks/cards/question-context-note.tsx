@@ -3,6 +3,8 @@ import { Pressable, View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { MarkdownView } from "../../components/markdown/markdown-view";
+import { hasUiFence } from "../../assistant-transform";
+import { HOST_ASSISTANT_MESSAGE } from "../../ui/host-assistant-message";
 import { useSelectionActions } from "../../components/selection-actions";
 import { SelectionTranslationScope } from "../../translation/ui";
 import { InlineTranslation, InlineTranslateButton, InlineTranslationNotice, type InlineTranslationState } from "../../translation/inline";
@@ -88,6 +90,8 @@ function NoteBody(props: NoteProps & { ready: Extract<QuestionContext, { state: 
   const font = Math.round(prose.typography.content.size * 0.9 * adjustment);
   const line = variantMetrics(preferences.markdownVariant, font, props.compact === true).bodyLineHeight;
   const text = props.translation?.active && props.translation.view?.status === "done" ? props.translation.view.result.translation : ready?.text;
+  // The note can hold a ```ui card the agent drew before asking; the host hands it to genui as the chat does.
+  const HostReply = text && preferences.liveUiReplies && hasUiFence(text) ? HOST_ASSISTANT_MESSAGE : null;
   const at = ready?.timestamp ? Date.parse(ready.timestamp) : NaN;
   return <View testID="task-question-note" style={{ gap: 8 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 28 }}>
@@ -110,7 +114,8 @@ function NoteBody(props: NoteProps & { ready: Extract<QuestionContext, { state: 
       <FoldedText id="task-question-note" language={props.language} tokens={tokens} line={line} limit={props.compact ? NOTE_LINES.compact : NOTE_LINES.wide}
         expanded={expanded} fadeColor={colors.surface1} touch={props.compact} onToggle={() => setExpanded((open) => !open)}>
         <HoverPreviewContext.Provider value>
-          {props.translationAgentId ? <SelectionTranslationScope agentId={props.translationAgentId} kind="assistant_message" streaming={false}>
+          {HostReply && props.translationAgentId ? <HostReply text={text!} agentId={props.translationAgentId} />
+            : props.translationAgentId ? <SelectionTranslationScope agentId={props.translationAgentId} kind="assistant_message" streaming={false}>
             <MarkdownView text={text!} codexDirectives={codex} tokens={prose} variant={preferences.markdownVariant} compact={props.compact === true} size={font} />
           </SelectionTranslationScope> : <MarkdownView text={text!} codexDirectives={codex} tokens={prose} variant={preferences.markdownVariant} compact={props.compact === true} size={font} />}
         </HoverPreviewContext.Provider>

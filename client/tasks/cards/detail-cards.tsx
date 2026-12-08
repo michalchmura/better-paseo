@@ -12,6 +12,8 @@ import { PathContext } from "../../ui/path-text";
 import { pathRootsFor } from "../../paths/format-path";
 import { openLink } from "../../components/open-link";
 import { MarkdownView } from "../../components/markdown/markdown-view";
+import { hasUiFence } from "../../assistant-transform";
+import { HOST_ASSISTANT_MESSAGE } from "../../ui/host-assistant-message";
 import { ScrollStickyContext, useScrollSticky, type StickyScroll } from "../../ui/scroll-sticky";
 import { DETAILS_BREAKPOINTS } from "../../details/layout-model";
 import { useSelectionActions } from "../../components/selection-actions";
@@ -2036,7 +2038,11 @@ function TimelineTextBody(props: Inner & {
   const text = props.translation?.active && props.translation.view?.status === "done" ? props.translation.view.result.translation : prompt.text;
   const lines = errorLines(text);
   const long = lines.length > PROMPT_LINES || text.length > 600;
-  const markdown = <MarkdownView text={text} codexDirectives={codex} streaming={streaming} renderText={renderText} tokens={prose} variant={preferences.markdownVariant} compact={props.touch === true} size={font} onRevealPath={onRevealPath} />;
+  // A finished reply with a ```ui or ```app fence goes to the host, which hands it to genui (or another live
+  // renderer) as the chat does when Live UI replies is on. Without the host component it stays Markdown.
+  const HostReply = id === "detail-message" && !streaming && preferences.liveUiReplies && hasUiFence(text) ? HOST_ASSISTANT_MESSAGE : null;
+  const markdown = HostReply ? <HostReply text={text} agentId={props.card.id} />
+    : <MarkdownView text={text} codexDirectives={codex} streaming={streaming} renderText={renderText} tokens={prose} variant={preferences.markdownVariant} compact={props.touch === true} size={font} onRevealPath={onRevealPath} />;
   return (
     <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
       <View style={props.translation?.active && props.translation.view && ["running", "settings-loading", "config-loading"].includes(props.translation.view.status) ? { opacity: 0.55 } : undefined}>
